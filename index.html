@@ -1,0 +1,132 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Kunci Pintu DFA</title>
+<style>
+/* layout: panel pintu+keypad di kiri, diagram di kanan; tabel dan uji di bawah; satu kolom di HP */
+:root{--bg:#e6f1fa;--panel:#fff;--fg:#14283f;--mut:#48617a;--line:#bcd5ec;--soft:#d6e8f8;--leaf:#eef1cf;--ok:#59621a;--no:#a93d33;--pis:#b9c255;--den:#5798d7;--ink:#0e1f33;--acc:#5798d7;--on:#0e1f33;--door:#5798d7}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1b2a;--panel:#172638;--fg:#e6f1fa;--mut:#a9bfd4;--line:#33506d;--soft:#1e3550;--leaf:#33401f;--ok:#c8d46a;--no:#ffa196;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1b2a;--panel:#172638;--fg:#e6f1fa;--mut:#a9bfd4;--line:#33506d;--soft:#1e3550;--leaf:#33401f;--ok:#c8d46a;--no:#ffa196;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:940px;margin:auto;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:16px}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.05rem;margin:0 0 10px}p{margin:4px 0;color:var(--mut)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.top{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}
+@media(max-width:700px){.top{grid-template-columns:minmax(0,1fr)}}
+.frame{width:130px;height:170px;margin:0 auto 12px;border:5px solid var(--line);perspective:500px;background:var(--ok)}
+.door{width:100%;height:100%;background:var(--door);transform-origin:left;transition:transform .6s;position:relative}
+.door::after{content:"";position:absolute;right:12px;top:80px;width:11px;height:11px;border-radius:50%;background:#f2d27a}
+.open .door{transform:rotate3d(0,1,0,-75deg)}
+#status{text-align:center;font-weight:700;color:var(--no);margin:0 0 10px}#status.ok{color:var(--ok)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+button{font:inherit;font-weight:600;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg);cursor:pointer}
+button:hover{border-color:var(--acc)}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wide{grid-column:span 2}
+svg{width:100%;min-width:520px;height:auto;display:block}.scroll{overflow-x:auto}
+.e{fill:none;stroke:var(--mut);stroke-width:1.5}.e.hit{stroke:var(--acc);stroke-width:3.5}
+.s circle{fill:var(--panel);stroke:var(--fg);stroke-width:1.8}.s.cur circle{fill:var(--acc);stroke:var(--acc)}.s.cur text{fill:var(--on)}
+text{fill:var(--fg);font:14px system-ui,sans-serif;text-anchor:middle}.s text{font-weight:700;font-size:16px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{border:1px solid var(--line);padding:7px;text-align:center}
+td.hit{background:var(--acc);color:var(--on);font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}input{font:inherit;padding:9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--fg);flex:1;min-width:0}
+button.tap{background:var(--acc);color:var(--on);transform:scale(.92)}
+.shake{animation:sh .4s}@keyframes sh{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+code{font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+
+/* palet Pistachio, Frost, Iced Denim */
+header{background:var(--den);border-radius:14px;padding:18px 20px;border-bottom:7px solid var(--pis)}
+header h1,header p{color:var(--ink)}
+section{border-radius:14px;border-top:5px solid var(--den)}
+.top>section:first-child,.top~section:nth-of-type(2){border-top-color:var(--pis)}
+.frame{background:var(--pis);border-color:var(--ink);border-radius:6px}
+.door::after{background:var(--pis);border:2px solid var(--ink)}
+.pad button{background:var(--soft);border-color:var(--line)}
+.pad button.wide,#run{background:var(--pis);border-color:var(--pis);color:var(--ink)}
+.pad button.tap{background:var(--den);color:var(--ink)}
+.pad button:hover,#run:hover{border-color:var(--den)}
+.s circle{fill:var(--soft)}#s3 circle:first-child{fill:var(--leaf)}.s.cur circle,#s3.cur circle:first-child{fill:var(--den);stroke:var(--den)}
+th{background:var(--leaf)}tr:first-child th{background:var(--pis);color:var(--ink)}
+code{background:var(--soft);color:var(--fg);padding:1px 6px;border-radius:5px}
+/* header dan pintu: biru lebih lembut */
+:root{--head:#34618e;--headfg:#f2f8fd;--door:#8fb4d6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--head:#2b5178;--headfg:#f2f8fd;--door:#56799c}}
+:root[data-theme="dark"]{--head:#2b5178;--headfg:#f2f8fd;--door:#56799c}
+header{background:var(--head)}header h1,header p{color:var(--headfg)}
+</style>
+<main>
+<header><h1>Simulasi Kunci Pintu Digital menggunakan DFA</h1><p>PIN contoh: <b>123</b>. Pintu terbuka saat DFA mencapai state akhir q3.</p></header>
+<div class="top">
+<section aria-label="Pintu dan keypad">
+<div class="frame" id="frame"><div class="door"></div></div>
+<div id="status" role="status"></div>
+<div class="pad" id="pad"></div>
+</section>
+<section><h2>Diagram state</h2>
+<div class="scroll"><svg viewBox="0 0 620 290" role="img" aria-label="Diagram DFA kunci pintu">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--mut)"/></marker></defs>
+<g marker-end="url(#a)">
+<path class="e" d="M12 140H52"/>
+<path class="e" id="e01" d="M108 140H222"/><path class="e" id="e12" d="M278 140H392"/><path class="e" id="e23" d="M448 140H532"/>
+<path class="e" id="e00" d="M66 116C35 55 125 55 94 116"/>
+<path class="e" id="e11" d="M236 116C205 55 295 55 264 116"/>
+<path class="e" id="e33" d="M546 112C515 50 605 50 574 112"/>
+<path class="e" id="e10" d="M232 158Q165 200 99 161"/>
+<path class="e" id="e21" d="M402 159Q335 205 269 162"/>
+<path class="e" id="e20" d="M420 168Q250 305 80 169"/>
+</g>
+<text x="165" y="130">1</text><text x="335" y="130">2</text><text x="490" y="130">3</text>
+<text x="80" y="60">selain 1</text><text x="250" y="60">1</text><text x="560" y="55">0–9</text>
+<text x="165" y="198">selain 1, 2</text><text x="338" y="200">1</text><text x="250" y="260">selain 1, 3</text>
+<g class="s" id="s0"><circle cx="80" cy="140" r="28"/><text x="80" y="146">q0</text></g>
+<g class="s" id="s1"><circle cx="250" cy="140" r="28"/><text x="250" y="146">q1</text></g>
+<g class="s" id="s2"><circle cx="420" cy="140" r="28"/><text x="420" y="146">q2</text></g>
+<g class="s" id="s3"><circle cx="560" cy="140" r="28"/><circle cx="560" cy="140" r="23" style="fill:none"/><text x="560" y="146">q3</text></g>
+<circle id="dot" r="9" style="fill:#b9c255;stroke:#0e1f33;stroke-width:1.5" visibility="hidden"/>
+</svg></div>
+<p>Input: <code id="in"></code></p><p>Jalur: <code id="path"></code></p>
+</section>
+</div>
+<section><h2>Tabel transisi</h2><div class="scroll"><table id="tab"></table></div>
+<p>→ state awal, * state akhir. Kolom "lain" berarti angka 0 dan 4–9.</p></section>
+<section><h2>Uji string</h2>
+<div class="row"><input id="str" inputmode="numeric" value="11123" aria-label="Deretan angka yang diuji"><button id="run">Putar animasi</button></div>
+<p>Tombol Putar animasi memulai dari q0 dan membaca angka satu per satu. Coba juga 123, 1243, atau 12123.</p></section>
+<section><h2>Definisi formal</h2>
+<p><code>M = (Q, Σ, δ, q0, F)</code></p><p><code>Q = {q0, q1, q2, q3}</code></p><p><code>Σ = {0, 1, 2, …, 9}</code></p><p><code>q0 = state awal, F = {q3}</code></p><p>δ mengikuti tabel transisi di atas.</p></section>
+</main>
+<script>
+const D=[{1:1,2:0,3:0,x:0},{1:1,2:2,3:0,x:0},{1:1,2:0,3:3,x:0},{1:3,2:3,3:3,x:3}];
+const key=c=>'123'.includes(c)?c:'x';
+const $=i=>document.getElementById(i);
+let q=0,inp='',path=[0],last=null,timer=null;
+function draw(){
+ for(let i=0;i<4;i++)$('s'+i).classList.toggle('cur',i===q);
+ document.querySelectorAll('.e').forEach(e=>e.classList.remove('hit'));
+ if(last)$('e'+last.from+q).classList.add('hit');
+ $('frame').classList.toggle('open',q===3);
+ $('status').textContent=q===3?'Pintu terbuka':'Pintu terkunci';$('status').className=q===3?'ok':'';
+ $('in').textContent=inp||'(belum ada)';$('path').textContent=path.map(s=>'q'+s).join(' → ');
+ $('tab').innerHTML='<tr><th>State</th><th>1</th><th>2</th><th>3</th><th>lain</th></tr>'+D.map((r,s)=>'<tr><th>'+(s===0?'→ ':s===3?'* ':'')+'q'+s+'</th>'+['1','2','3','x'].map(k=>'<td class="'+(last&&last.from===s&&last.k===k?'hit':'')+'">q'+r[k]+'</td>').join('')+'</tr>').join('');
+}
+let frameId=0;
+function move(id){
+ const p=$(id),d=$('dot'),len=p.getTotalLength(),t0=performance.now();
+ cancelAnimationFrame(frameId);d.setAttribute('visibility','visible');
+ const step=t=>{const f=Math.max(0,Math.min(1,(t-t0)/550)),pt=p.getPointAtLength(f*len);d.setAttribute('cx',pt.x);d.setAttribute('cy',pt.y);
+  if(f<1)frameId=requestAnimationFrame(step);else d.setAttribute('visibility','hidden')};
+ step(t0);
+}
+function press(c){
+ const k=key(c),from=q;last={from,k};q=D[q][k];inp+=c;path.push(q);draw();move('e'+from+q);
+ const b=[...$('pad').children].find(x=>x.textContent===c);b.classList.add('tap');setTimeout(()=>b.classList.remove('tap'),200);
+ const fr=$('frame');fr.classList.remove('shake');if(q<from||(q===0&&from===0)){void fr.offsetWidth;fr.classList.add('shake')}
+}
+function reset(){cancelAnimationFrame(frameId);$('dot').setAttribute('visibility','hidden');$('frame').classList.remove('shake');q=0;inp='';path=[0];last=null;draw()}
+function stop(){clearInterval(timer)}
+['1','2','3','4','5','6','7','8','9','Kunci ulang','0'].forEach(c=>{const b=document.createElement('button');b.type='button';b.textContent=c;if(c.length>1){b.className='wide';b.onclick=()=>{stop();reset()}}else b.onclick=()=>{stop();press(c)};$('pad').append(b)});
+$('pad').append($('pad').children[9]);
+$('run').onclick=()=>{stop();reset();const s=$('str').value.replace(/\D/g,'');let i=0;if(!s)return;timer=setInterval(()=>{press(s[i++]);if(i>=s.length)stop()},900)};
+addEventListener('keydown',e=>{if(e.target.id!=='str'&&/^\d$/.test(e.key)){stop();press(e.key)}});
+draw();
+</script>
